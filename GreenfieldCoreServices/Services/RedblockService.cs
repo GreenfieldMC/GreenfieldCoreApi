@@ -1,3 +1,4 @@
+using System.Net;
 using GreenfieldCoreDataAccess.Database.Models;
 using GreenfieldCoreDataAccess.Database.Repositories.Interfaces;
 using GreenfieldCoreDataAccess.Database.UnitOfWork;
@@ -150,6 +151,41 @@ public class RedblockService(IUnitOfWork uow, ILogger<IRedblockService> logger, 
         redblockCache.SetValue(mappedRedblock.Key, mappedRedblock);
         
         return Result<Redblock>.Success(mappedRedblock);
+    }
+
+    public async Task<Result<BulkGetRedblocksResult>> GetRedblocksByKeys(List<string> redblockKeys)
+    {
+        var requestedKeys = redblockKeys.Distinct().ToList();
+        if (requestedKeys.Count > BulkGetRedblocksRequest.MaxKeys)
+            return Result<BulkGetRedblocksResult>.Failure($"At most {BulkGetRedblocksRequest.MaxKeys} redblocks can be requested at once.");
+
+        var found = new List<Redblock>();
+        var notFound = new List<string>();
+
+        foreach (var key in requestedKeys)
+        {
+            // project keys are alphanumeric, so the first dash separates the project key from the key number
+            var dash = key.IndexOf('-');
+            if (dash <= 0 || !long.TryParse(key.AsSpan(dash + 1), out var keyNumber))
+            {
+                notFound.Add(key);
+                continue;
+            }
+
+            var redblockResult = await GetRedblockByKey(key[..dash], keyNumber);
+            if (redblockResult.TryGetDataNonNull(out var redblock))
+                found.Add(redblock);
+            else if (redblockResult.StatusCode == HttpStatusCode.NotFound)
+                notFound.Add(key);
+            else
+                return Result<BulkGetRedblocksResult>.Failure(redblockResult.ErrorMessage ?? $"Failed to retrieve redblock {key}.", redblockResult.StatusCode);
+        }
+
+        return Result<BulkGetRedblocksResult>.Success(new BulkGetRedblocksResult
+        {
+            Redblocks = found,
+            NotFound = notFound
+        });
     }
 
     public async Task<Result<RedblockSearchResult>> SearchRedblocks(string projectKey, RedblockSearchRequest searchFilter)

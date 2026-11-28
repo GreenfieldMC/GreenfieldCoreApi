@@ -51,6 +51,14 @@ public interface IRedblockService
     Task<Result<Redblock>> GetRedblockByKey(string projectKey, long keyNumber);
 
     /// <summary>
+    /// Retrieves several redblocks by their PROJECT-KEY, which can be from different projects. Each one is retrieved
+    /// with <see cref="GetRedblockByKey"/>, so cached redblocks are returned from the cache.
+    /// </summary>
+    /// <param name="redblockKeys">The PROJECT-KEY of each redblock, at most <see cref="BulkGetRedblocksRequest.MaxKeys"/> distinct keys.</param>
+    /// <returns>The redblocks that were found, and the keys that weren't.</returns>
+    Task<Result<BulkGetRedblocksResult>> GetRedblocksByKeys(List<string> redblockKeys);
+
+    /// <summary>
     /// Retrieves all redblocks within a project, optionally filtered by search criteria.
     /// </summary>
     /// <param name="projectKey">The key of the project to return redblocks from.</param>

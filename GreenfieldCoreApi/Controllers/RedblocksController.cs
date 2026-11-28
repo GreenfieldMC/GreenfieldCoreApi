@@ -145,6 +145,24 @@ public class RedblocksController(IRedblockService redblockService, IRedblockImpo
     }
 
     /// <summary>
+    /// Retrieves several full redblocks at once by their PROJECT-KEY. The keys can be from different projects.
+    /// </summary>
+    /// <param name="request">The keys of the redblocks to retrieve, at most <see cref="BulkGetRedblocksRequest.MaxKeys"/>.</param>
+    /// <returns>The redblocks that were found, in the order requested, and the keys that weren't found.</returns>
+    [HttpPost("bulk")]
+    [Authorize(Roles = "Redblocks.Read,Redblocks")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [Produces(typeof(BulkGetRedblocksResult))]
+    public async Task<IActionResult> BulkGetRedblocks([FromBody] BulkGetRedblocksRequest request)
+    {
+        var redblocksResult = await redblockService.GetRedblocksByKeys(request.Keys);
+        return redblocksResult.TryGetDataNonNull(out var redblocks)
+            ? Ok(redblocks)
+            : Problem(statusCode: redblocksResult.GetStatusCodeInt(), detail: redblocksResult.ErrorMessage);
+    }
+
+    /// <summary>
     /// Searches for redblocks in a project with optional filters, returning paginated results as lightweight identifiers.
     /// </summary>
     /// <param name="projectKey">The unique Key of the redblock project.</param>
