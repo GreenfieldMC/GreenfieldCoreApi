@@ -161,7 +161,6 @@ public class RedblockRepository(IUnitOfWork uow, ILogger<IRedblockRepository> lo
             if (spatialStatementPart != null) statementBuilder.WithPart(spatialStatementPart);
 
             var countStatement = statementBuilder.BuildCount();
-            Console.WriteLine(countStatement.query);
             var totalResults = await Connection.ExecuteScalarAsync<long>(countStatement.query, countStatement.parameters, Transaction);
             
             var statement = statementBuilder.Build();
