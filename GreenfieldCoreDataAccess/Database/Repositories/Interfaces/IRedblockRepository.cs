@@ -78,6 +78,7 @@ public interface IRedblockRepository
     /// <param name="location">If set, results are ordered by distance from this location.</param>
     /// <param name="radius">If set along with a location, only redblocks within this radius are returned.</param>
     /// <param name="filterGroups">A redblock is returned if it matches at least one group (OR). Within a group every filter must match (AND). An empty list applies no filtering.</param>
+    /// <param name="orderBy">How to order the results: null orders by distance from the location if set, otherwise by index; "status" orders by current status first (Incomplete, Pending, Approved, other, deleted last), then by distance or key number.</param>
     /// <param name="resultsPerPage">Number of results per page.</param>
     /// <param name="currentPage">The page to return, starting at 1.</param>
     /// <returns>The page of matching redblocks and the total number of matches.</returns>
@@ -86,6 +87,7 @@ public interface IRedblockRepository
         Location? location,
         long? radius,
         List<RedblockFilterSet> filterGroups,
+        string? orderBy,
         int resultsPerPage,
         long currentPage);
 

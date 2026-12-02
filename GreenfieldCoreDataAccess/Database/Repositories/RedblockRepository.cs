@@ -127,6 +127,7 @@ public class RedblockRepository(IUnitOfWork uow, ILogger<IRedblockRepository> lo
             Location? location,
             long? radius,
             List<RedblockFilterSet> filterGroups,
+            string? orderBy,
             int resultsPerPage, long currentPage)
     {
         try
@@ -157,6 +158,10 @@ public class RedblockRepository(IUnitOfWork uow, ILogger<IRedblockRepository> lo
             var filterGroupsStatementPart = BuildFilterGroupsStatementPart(filterGroups);
             if (filterGroupsStatementPart != null) statementBuilder.WithPart(filterGroupsStatementPart);
 
+            // order parts are joined in the order they're added, so the requested order comes before the distance order
+            var orderStatementPart = BuildOrderStatementPart(orderBy, location != null);
+            if (orderStatementPart != null) statementBuilder.WithPart(orderStatementPart);
+
             var spatialStatementPart = BuildSpatialStatementParts(location, radius);
             if (spatialStatementPart != null) statementBuilder.WithPart(spatialStatementPart);
 
@@ -177,6 +182,33 @@ public class RedblockRepository(IUnitOfWork uow, ILogger<IRedblockRepository> lo
     }
 
     #region Query String Builders
+
+    /// <summary>
+    /// Builds the requested order, or null to leave the default order (by distance if a location is given, otherwise by index).
+    /// </summary>
+    private static StatementPart? BuildOrderStatementPart(string? orderBy, bool hasLocation)
+    {
+        if (string.IsNullOrWhiteSpace(orderBy)) return null;
+
+        // "status" = Incomplete, Pending, Approved, any other or no status, then deleted redblocks last.
+        // Redblocks with the same status are then ordered by distance (added by the spatial part) or by key number.
+        if (orderBy.Equals("status", StringComparison.OrdinalIgnoreCase))
+        {
+            return new StatementPartBuilder()
+                .OrderBy($"""
+                          CASE
+                              WHEN rb.DeletedOn IS NOT NULL THEN 4
+                              WHEN rb.CurrentStatus = 'Incomplete' THEN 0
+                              WHEN rb.CurrentStatus = 'Pending' THEN 1
+                              WHEN rb.CurrentStatus = 'Approved' THEN 2
+                              ELSE 3
+                          END ASC{(hasLocation ? "" : ", rb.KeyNumber ASC")}
+                          """)
+                .Build();
+        }
+
+        return null;
+    }
 
     private static StatementPart? BuildSpatialStatementParts(Location? location, long? radius)
     {
