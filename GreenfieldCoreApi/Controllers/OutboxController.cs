@@ -11,7 +11,8 @@ namespace GreenfieldCoreApi.Controllers;
 
 /// <summary>
 /// An in-memory outbox clients poll for messages. Message types are {category}.{name}; publishing or taking a type needs the
-/// role "Outbox.{category}", or "Outbox" for every category.
+/// role "Outbox.{category}" (or "Outbox" for every category). "Outbox.{category}.Write" only allows publishing, and
+/// "Outbox.{category}.Read" only allows taking. "Outbox.*.Write" and "Outbox.*.Read" do the same for every category.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -40,8 +41,8 @@ public class OutboxController(IOutboxService outboxService) : ControllerBase
         if (request.Data.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
             return Problem(statusCode: StatusCodes.Status400BadRequest, detail: "Data must be provided.");
 
-        if (!CanUseCategory(GetRoles(), category))
-            return Problem(statusCode: StatusCodes.Status403Forbidden, detail: $"Publishing \"{request.Type}\" messages requires the role \"{OutboxMessageType.RequiredRole(category)}\".");
+        if (!OutboxMessageType.CanAccess(GetRoles(), category, OutboxAccess.Write))
+            return Problem(statusCode: StatusCodes.Status403Forbidden, detail: $"Publishing \"{request.Type}\" messages requires the role \"{OutboxMessageType.CategoryRole(category, OutboxAccess.Write)}\" or \"{OutboxMessageType.CategoryRole(category)}\".");
 
         var publishResult = outboxService.Publish(request.Type, request.Data);
         return publishResult.IsSuccessful
@@ -73,8 +74,8 @@ public class OutboxController(IOutboxService outboxService) : ControllerBase
         {
             if (!OutboxMessageType.TryGetCategory(type, out var category))
                 return Problem(statusCode: StatusCodes.Status400BadRequest, detail: $"Invalid message type \"{type}\". Types must be {OutboxMessageType.FormatDescription}.");
-            if (!CanUseCategory(roles, category))
-                return Problem(statusCode: StatusCodes.Status403Forbidden, detail: $"Taking \"{type}\" messages requires the role \"{OutboxMessageType.RequiredRole(category)}\".");
+            if (!OutboxMessageType.CanAccess(roles, category, OutboxAccess.Read))
+                return Problem(statusCode: StatusCodes.Status403Forbidden, detail: $"Taking \"{type}\" messages requires the role \"{OutboxMessageType.CategoryRole(category, OutboxAccess.Read)}\" or \"{OutboxMessageType.CategoryRole(category)}\".");
         }
 
         Func<string, bool> typeFilter;
@@ -86,7 +87,7 @@ public class OutboxController(IOutboxService outboxService) : ControllerBase
         else
         {
             // no types given: everything in the categories this client may use
-            typeFilter = type => OutboxMessageType.TryGetCategory(type, out var category) && CanUseCategory(roles, category);
+            typeFilter = type => OutboxMessageType.TryGetCategory(type, out var category) && OutboxMessageType.CanAccess(roles, category, OutboxAccess.Read);
         }
 
         return Ok(outboxService.Take(typeFilter, request.Limit));
@@ -95,10 +96,5 @@ public class OutboxController(IOutboxService outboxService) : ControllerBase
     private HashSet<string> GetRoles()
     {
         return User.FindAll(ClaimTypes.Role).Select(c => c.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
-    }
-
-    private static bool CanUseCategory(HashSet<string> roles, string category)
-    {
-        return roles.Contains(OutboxMessageType.AllCategoriesRole) || roles.Contains(OutboxMessageType.RequiredRole(category));
     }
 }
