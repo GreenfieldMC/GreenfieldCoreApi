@@ -203,6 +203,9 @@ public class RedblockService(IUnitOfWork uow, ILogger<IRedblockService> logger, 
         if (searchFilter.Location is not null && searchFilter.Radius is not null && searchFilter.Radius < 0)
             return Result<RedblockSearchResult>.Failure("Radius filter cannot be negative.");
         
+        if (searchFilter.OrderBy is not null && !searchFilter.OrderBy.Equals("status", StringComparison.OrdinalIgnoreCase))
+            return Result<RedblockSearchResult>.Failure($"Unsupported orderBy \"{searchFilter.OrderBy}\". Supported options are \"status\" or null.");
+
         var filterGroups = searchFilter.FilterGroups ?? [];
         if (filterGroups.Count > RedblockSearchRequest.MaxFilterGroups)
             return Result<RedblockSearchResult>.Failure($"A search can have at most {RedblockSearchRequest.MaxFilterGroups} filter groups.");
@@ -219,6 +222,7 @@ public class RedblockService(IUnitOfWork uow, ILogger<IRedblockService> logger, 
         var searchResult = await redblockRepo.SelectRedblocksByProject(projectEntity.ProjectId,
             searchFilter.Location, searchFilter.Radius,
             filterGroups.Select(ToFilterSet).ToList(),
+            searchFilter.OrderBy,
             searchFilter.ResultsPerPage, searchFilter.CurrentPage);
 
         if (!searchResult.TryGetDataNonNull(out var actualSearchResult))

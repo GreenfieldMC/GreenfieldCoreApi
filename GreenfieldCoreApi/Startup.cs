@@ -95,6 +95,7 @@ public static class Startup
         services.AddTransient<IRedblockService, RedblockService>();
         services.AddTransient<IRedblockImportService, RedblockImportService>();
         services.AddSingleton<RedblockImportQueue>();
+        services.AddSingleton<IOutboxService, OutboxService>();
         services.AddHttpClient<IPatreonApi, PatreonApi>(client => { client.BaseAddress = new Uri("https://www.patreon.com/api/oauth2/"); });
         services.AddHttpClient<IDiscordApi, DiscordApi>(client => { client.BaseAddress = new Uri("https://discord.com"); });
         services.AddHttpClient<IGitHubApi, GitHubApi>(client => { client.BaseAddress = new Uri("https://api.github.com"); });
